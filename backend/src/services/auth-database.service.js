@@ -91,7 +91,6 @@ export const createAuthTokens = async (userId, req, res) => {
     const rawRefreshToken = generateRefreshToken();
 
     const hashedRefreshToken = hashToken(rawRefreshToken);
-    const REFRESH_TOKEN_TTL = 30 * 24 * 60 * 60 * 1000;
     await RefreshToken.create({
       token: hashedRefreshToken,
       userId,
@@ -106,6 +105,78 @@ export const createAuthTokens = async (userId, req, res) => {
     };
   } catch (error) {
     console.error("Error creating auth tokens:", error);
+    throw error;
+  }
+};
+
+const REFRESH_TOKEN_TTL = 30 * 24 * 60 * 60 * 1000;
+
+export const rotateRefreshToken = async (
+  rawToken,
+  req,
+  { model = RefreshToken, now = new Date() } = {},
+) => {
+  const tokenHash = hashToken(rawToken);
+  const currentToken = await model.findOne({ token: tokenHash });
+
+  if (!currentToken) return { error: "Invalid refresh token" };
+  if (currentToken.revoked) {
+    return { error: "Refresh token has been revoked" };
+  }
+  if (now >= currentToken.expiresAt) {
+    return { error: "Refresh token has expired" };
+  }
+
+  const accessToken = generateAccessToken(currentToken.userId);
+  const nextRawToken = generateRefreshToken();
+  const nextTokenHash = hashToken(nextRawToken);
+  let replacement;
+
+  try {
+    // Create first so a database failure here does not invalidate the current token.
+    replacement = await model.create({
+      token: nextTokenHash,
+      userId: currentToken.userId,
+      expiresAt: new Date(now.getTime() + REFRESH_TOKEN_TTL),
+      deviceInfo: req.headers["user-agent"],
+      ipAddress: req.ip,
+    });
+
+    // Compare-and-set: only one request can consume this active refresh token.
+    const consumed = await model.findOneAndUpdate(
+      {
+        _id: currentToken._id,
+        revoked: false,
+        expiresAt: { $gt: now },
+      },
+      {
+        $set: {
+          revoked: true,
+          replacedByToken: nextTokenHash,
+        },
+      },
+      { new: true },
+    );
+
+    if (!consumed) {
+      await model.deleteOne({ _id: replacement._id });
+      return { error: "Refresh token is no longer valid" };
+    }
+
+    return {
+      error: null,
+      accessToken,
+      refreshToken: nextRawToken,
+    };
+  } catch (error) {
+    if (replacement?._id) {
+      try {
+        await model.deleteOne({ _id: replacement._id });
+      } catch (cleanupError) {
+        console.error("Failed to clean up unused refresh token:", cleanupError);
+      }
+    }
+    console.error("Error rotating refresh token:", error);
     throw error;
   }
 };

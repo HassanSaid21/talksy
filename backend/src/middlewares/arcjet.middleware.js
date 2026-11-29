@@ -1,9 +1,8 @@
-import arcjet, { shield, detectBot, slidingWindow } from "@arcjet/node";
 import { isSpoofedBot } from "@arcjet/inspect";
-import { aj } from "../services/arcjet.service.js";
+import { getArcjet } from "../services/arcjet.service.js";
 export const arcjetMiddleware = async (req, res, next) => {
   try {
-    const decision = await aj.protect(req);
+    const decision = await getArcjet().protect(req);
 
     if (decision.isDenied()) {
       if (decision.reason.isRateLimit()) {

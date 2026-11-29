@@ -1,6 +1,6 @@
 import Conversation from "../models/Conversation.js";
 
-export const getOrCreateConversation = async (senderId, receiverId) => {
+export const getOrCreateConversation = async (senderId, receiverId, { session } = {}) => {
   try {
     const conversationKey = [senderId, receiverId].map(String).sort().join(":");
 
@@ -18,7 +18,8 @@ export const getOrCreateConversation = async (senderId, receiverId) => {
       },
       {
         upsert: true,
-        returnDocument: 'after' 
+        returnDocument: 'after',
+        ...(session ? { session } : {}),
       },
     );
     return conversation;

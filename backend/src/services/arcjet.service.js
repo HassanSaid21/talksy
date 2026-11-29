@@ -1,35 +1,30 @@
 import arcjet, { shield, detectBot, slidingWindow } from "@arcjet/node";
 
+let aj;
 
-export const aj = arcjet({
-  // Get your site key from https://app.arcjet.com and set it as an environment
-  // variable rather than hard coding.
-  key: process.env.ARCJET_KEY,
-  rules: [
-    // Shield protects your app from common attacks e.g. SQL injection
-    shield({ mode: "LIVE" }),
-    // Create a bot detection rule
-    detectBot({
-      mode: "LIVE", // Blocks requests. Use "DRY_RUN" to log only
-      // Block all bots except the following
-      allow: [
-        "CATEGORY:SEARCH_ENGINE", // Google, Bing, etc
-        // Uncomment to allow these other common bot categories
-        // See the full list at https://arcjet.com/bot-list
-        //"CATEGORY:MONITOR", // Uptime monitoring services
-        "CATEGORY:PREVIEW", // Link previews e.g. Slack, Discord
-      ],
-    }),
-    // Create a token bucket rate limit. Other algorithms are supported.
-   slidingWindow({
-       mode: "LIVE", // will block requests. Use "DRY_RUN" to log only
-      // Tracked by IP address by default, but this can be customized
-      // See https://docs.arcjet.com/fingerprints
-      //characteristics: ["ip.src"],
-      interval: 60, // 60 second sliding window
-      max: 100, // allow a maximum of 100 requests
-     
-    }),
-  ],
-});
+export const getArcjet = () => {
+  if (aj) return aj;
 
+  const key = process.env.ARCJET_KEY?.trim();
+  if (!key) {
+    throw new Error("ARCJET_KEY is required to enable request protection");
+  }
+
+  aj = arcjet({
+    key,
+    rules: [
+      shield({ mode: "LIVE" }),
+      detectBot({
+        mode: "LIVE",
+        allow: ["CATEGORY:SEARCH_ENGINE", "CATEGORY:PREVIEW"],
+      }),
+      slidingWindow({
+        mode: "LIVE",
+        interval: 60,
+        max: 100,
+      }),
+    ],
+  });
+
+  return aj;
+};

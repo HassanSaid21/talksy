@@ -7,6 +7,7 @@ import {
   createUser,
   authenticateUser,
   createAuthTokens,
+  rotateRefreshToken,
   revokeRefreshToken,
   authenticateRefreshToken,
   updateUserProfilePicture,
@@ -116,18 +117,12 @@ export const rotateToken = async (req, res) => {
     if (!refreshToken) {
       return res.status(401).json({ message: "No refresh token provided" });
     }
-    // Validate the refresh token and get the associated user ID
-    const { error, tokenDoc } = await authenticateRefreshToken(refreshToken);
-    // If the refresh token is invalid, revoked, or expired, return an error
+    const { error, accessToken, refreshToken: newRefreshToken } =
+      await rotateRefreshToken(refreshToken, req);
     if (error) {
       return res.status(403).json({ message: error });
     }
-    const { accessToken, refreshToken: newRefreshToken } = await createAuthTokens(
-      tokenDoc.userId,
-      req,
-      res,
-    );
-    await revokeRefreshToken(tokenDoc, newRefreshToken);
+
     res.cookie("refreshToken", newRefreshToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -135,9 +130,7 @@ export const rotateToken = async (req, res) => {
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
-    return res
-      .status(200)
-      .json({ accessToken });
+    return res.status(200).json({ accessToken });
   } catch (error) {
     console.error("Error rotating refresh token:", error);
     return res.status(500).json({ message: "Internal Server error" });
