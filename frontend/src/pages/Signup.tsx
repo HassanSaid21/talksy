@@ -10,7 +10,7 @@ import { AxiosInstance } from "../lib/axios";
 import { toast } from "react-hot-toast";
 import { Link, useNavigate } from "react-router";
 import type { AxiosError } from "axios";
-import BorderAnimatedContainer from "../components/BoarderAnimatedContainer";
+import BorderAnimatedContainer from "../components/BorderAnimatedContainer";
 import { useAuthStore } from "../store/useAuthStore";
 import { loginPath } from "../paths";
 export default function Signup() {
@@ -72,7 +72,7 @@ export default function Signup() {
                         onChange={(e) =>
                           setFormData({ ...formData, name: e.target.value })
                         }
-                        className="input"
+                        className="auth-input"
                         placeholder="John Doe"
                       />
                     </div>
@@ -91,7 +91,7 @@ export default function Signup() {
                         onChange={(e) =>
                           setFormData({ ...formData, email: e.target.value })
                         }
-                        className="input"
+                        className="auth-input"
                         placeholder="johndoe@gmail.com"
                       />
                     </div>
@@ -110,7 +110,7 @@ export default function Signup() {
                         onChange={(e) =>
                           setFormData({ ...formData, password: e.target.value })
                         }
-                        className="input"
+                        className="auth-input"
                         placeholder="Enter your password"
                       />
                     </div>

@@ -9,12 +9,15 @@ import {
   createAuthTokens,
   rotateRefreshToken,
   revokeRefreshToken,
+  revokeUserRefreshTokens,
   authenticateRefreshToken,
   updateUserProfilePicture,
+  getUserById,
 } from "../services/auth-database.service.js";
 import { sendEmail } from "../services/email.service.js";
 import { buildWelcomeEmailTemplate } from "../emails/welcomeTemplate.js";
-import { uploadImageToCloudinary } from "../services/cloudinary-onboarding.js";
+import { uploadImageBufferToCloudinary } from "../services/cloudinary-onboarding.js";
+import { clearCookie } from "../utils/tokens.js";
 
 export const signup = async (req, res) => {
   try {
@@ -58,7 +61,7 @@ export const signup = async (req, res) => {
       .json({
         message: "User registered successfully",
         accessToken,
-        user: { _id: user._id, name: user.name, email: user.email },
+        user: { _id: user._id, name: user.name, email: user.email  , profilePicture: user.profilePicture},
       });
   } catch (error) {
     console.error("Error registering user:", error);
@@ -91,7 +94,7 @@ export const login = async (req, res) => {
     res.cookie("refreshToken", refreshToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
+      sameSite: "strict", 
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
@@ -99,7 +102,7 @@ export const login = async (req, res) => {
       .status(200)
       .json({
         message: "Login successful",
-        user: { _id: user._id, name: user.name, email: user.email },
+        user: { _id: user._id, name: user.name, email: user.email ,profilePicture: user.profilePicture},
         accessToken,
       });
   } catch (error) {
@@ -117,10 +120,22 @@ export const rotateToken = async (req, res) => {
     if (!refreshToken) {
       return res.status(401).json({ message: "No refresh token provided" });
     }
-    const { error, accessToken, refreshToken: newRefreshToken } =
-      await rotateRefreshToken(refreshToken, req);
+    const {
+      error,
+      accessToken,
+      refreshToken: newRefreshToken,
+      userId,
+    } = await rotateRefreshToken(refreshToken, req);
     if (error) {
+      clearCookie(res);
       return res.status(403).json({ message: error });
+    }
+
+    const user = await getUserById(userId);
+    if (!user) {
+      await revokeUserRefreshTokens(userId);
+      clearCookie(res);
+      return res.status(401).json({ message: "User not found" });
     }
 
     res.cookie("refreshToken", newRefreshToken, {
@@ -130,7 +145,7 @@ export const rotateToken = async (req, res) => {
       maxAge: 30 * 24 * 60 * 60 * 1000,
     });
 
-    return res.status(200).json({ accessToken });
+    return res.status(200).json({ accessToken, user });
   } catch (error) {
     console.error("Error rotating refresh token:", error);
     return res.status(500).json({ message: "Internal Server error" });
@@ -146,11 +161,7 @@ export const logout = async (req, res) => {
         await revokeRefreshToken(tokenDoc, null);
       }
     }
-    res.clearCookie("refreshToken", {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
-      sameSite: "strict",
-    });
+    clearCookie(res)
     return res.status(200).json({ message: "Logout successful" });
   } catch (error) {
     console.error("Error logging out:", error);
@@ -160,24 +171,16 @@ export const logout = async (req, res) => {
 
 export const updateProfile = async (req, res) => {
   try {
-    const { profilePicUrl } = req.body ?? {};
-    if (!profilePicUrl) {
+    // The image is parsed by multer (uploadProfilePicture middleware) and
+    // provided as a Buffer on req.file.
+    if (!req.file) {
       return res
         .status(400)
-        .json({ message: "Profile picture URL is required" });
-    }
-    if (
-      typeof profilePicUrl !== "string" ||
-      !/^data:image\/(png|jpe?g|webp|gif);base64,/.test(profilePicUrl) ||
-      Buffer.byteLength(profilePicUrl, "utf8") > 4 * 1024 * 1024
-    ) {
-      return res.status(400).json({
-        message: "Profile picture must be a supported image under 3 MB",
-      });
+        .json({ message: "Profile picture file is required" });
     }
 
-    const image = await uploadImageToCloudinary(
-      profilePicUrl,
+    const image = await uploadImageBufferToCloudinary(
+      req.file.buffer,
       "talksy/profile_pictures",
     );
 
@@ -190,6 +193,9 @@ export const updateProfile = async (req, res) => {
     console.error("Error updating profile:", error);
     if (error.message === "Image uploads are not configured") {
       return res.status(503).json({ message: error.message });
+    }
+    if (error?.http_code === 400) {
+      return res.status(400).json({ message: "Invalid image file" });
     }
     return res.status(500).json({ message: "Internal Server error" });
   }

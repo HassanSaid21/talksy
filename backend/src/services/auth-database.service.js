@@ -109,6 +109,9 @@ export const createAuthTokens = async (userId, req, res) => {
   }
 };
 
+
+
+
 const REFRESH_TOKEN_TTL = 30 * 24 * 60 * 60 * 1000;
 
 export const rotateRefreshToken = async (
@@ -121,6 +124,8 @@ export const rotateRefreshToken = async (
 
   if (!currentToken) return { error: "Invalid refresh token" };
   if (currentToken.revoked) {
+    // Reuse of a revoked token indicates possible replay/theft; revoke all active tokens for this user.
+    await revokeUserRefreshTokens(currentToken.userId, { model });
     return { error: "Refresh token has been revoked" };
   }
   if (now >= currentToken.expiresAt) {
@@ -167,6 +172,7 @@ export const rotateRefreshToken = async (
       error: null,
       accessToken,
       refreshToken: nextRawToken,
+      userId: currentToken.userId,
     };
   } catch (error) {
     if (replacement?._id) {
@@ -192,6 +198,21 @@ export const revokeRefreshToken = async (token, newToken) => {
   }
 };
 
+export const revokeUserRefreshTokens = async (
+  userId,
+  { model = RefreshToken } = {},
+) => {
+  try {
+    await model.updateMany(
+      { userId, revoked: false },
+      { $set: { revoked: true } },
+    );
+  } catch (error) {
+    console.error("Error revoking user refresh tokens:", error);
+    throw error;
+  }
+};
+
 export const updateUserProfilePicture = async (userId, profilePictureUrl) => {
   // Implementation for updating user profile picture
   try {
@@ -206,3 +227,16 @@ export const updateUserProfilePicture = async (userId, profilePictureUrl) => {
     throw new Error("Failed to update profile picture");
   }
 };
+
+
+export const getUserById = async (userId) => {
+  try {
+    const user = await User.findById(userId).select("-password"); 
+    return user;
+  } catch (error) {
+    console.error("Error fetching user by ID:", error);
+    throw new Error("Failed to fetch user");
+  }     }
+
+
+

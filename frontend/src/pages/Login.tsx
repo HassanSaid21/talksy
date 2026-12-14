@@ -9,7 +9,7 @@ import { useState , type SubmitEvent} from "react"
 import { toast } from "react-hot-toast";
 import { Link, useNavigate } from "react-router";
 import type { AxiosError } from "axios";
-import BorderAnimatedContainer from "../components/BoarderAnimatedContainer";
+import BorderAnimatedContainer from "../components/BorderAnimatedContainer";
 import { useAuthStore } from "../store/useAuthStore";
 import { signupPath } from "../paths";
 // import axios from "axios";
@@ -32,8 +32,8 @@ export default function Login() {
       const res = await AxiosInstance.post("/auth/login", formData);
       login({ accessToken: res.data.accessToken, user: res.data.user });
 
-      toast.success("Logged in successfully");
-      navigate("/" , { replace: true });
+      toast.success(`Welcome  ${res.data.user.name} !`);
+      navigate("/");
     } catch (error) {
       const errorMessage: { message?: string } = (error as AxiosError).response
         ?.data || { message: "An error occurred" };
@@ -75,7 +75,7 @@ export default function Login() {
                         onChange={(e) =>
                           setFormData({ ...formData, email: e.target.value })
                         }
-                        className="input"
+                        className="auth-input"
                         placeholder="hassansaid@gmail.com"
                       />
                     </div>
@@ -94,7 +94,7 @@ export default function Login() {
                         onChange={(e) =>
                           setFormData({ ...formData, password: e.target.value })
                         }
-                        className="input"
+                        className="auth-input"
                         placeholder="Enter your password"
                       />
                     </div>

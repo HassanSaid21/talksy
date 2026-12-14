@@ -3,14 +3,16 @@ import { useAuthStore } from "../store/useAuthStore";
 import { useNavigate } from "react-router";
 import { loginPath } from "../paths";
 
+
 export default function Profile() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
 
-  const handleLogout = () => {
-    logout();
+  const handleLogout = async () => {
+    await logout(); 
     navigate(loginPath());
-  };
+  
+}
 
   return (
     <div className="w-[90%] min-h-160 flex">

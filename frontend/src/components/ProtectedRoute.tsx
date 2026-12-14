@@ -1,6 +1,7 @@
 import { Navigate, Outlet } from "react-router";
 import { useAuthStore } from "../store/useAuthStore";
 import { Loading } from "./Loading";
+import { loginPath } from "../paths";
 
 
 export default function ProtectedRoute() {
@@ -13,7 +14,7 @@ export default function ProtectedRoute() {
   }
 
   if (status === "unauthenticated") {
-    return <Navigate to="/login"  />;
+    return <Navigate to={loginPath()}  />;
   }
 
   return <Outlet />;
