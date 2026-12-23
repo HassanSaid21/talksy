@@ -1,5 +1,5 @@
+import { AxiosInstance } from './../lib/axios';
 import { create } from "zustand";
-import { AxiosInstance } from "../lib/axios";
 import { toast } from "react-hot-toast";
 import type { AxiosError } from "axios";
 
@@ -33,6 +33,8 @@ export interface ChatsStore {
   getAllContacts: () => Promise<void>;
 
   getAllChats: () => Promise<void>;
+
+  getMessagesByUserId: (userId: string) => Promise<void>;
 }
 
 
@@ -87,4 +89,17 @@ export const useChatsStore = create<ChatsStore>((set) => ({
       set({ isLoadingChats: false });
     }
   },
+   getMessagesByUserId: async (userId) => {
+    set({isLoadingMessages: true });
+    try {
+      const res = await AxiosInstance.get(`/messages/${userId}`);
+      set({ allMessages: res.data });
+    } catch (error ) {
+      toast.error(error.response?.data?.message || "Something went wrong");
+    } finally {
+      set({ isLoadingMessages: false });
+    }
+  },
+
+
 }));
