@@ -90,3 +90,32 @@ export const uploadImageToCloudinary = async (imageUrl, folder="talksy-onboardin
     throw error;
   } 
 };
+
+// Upload a raw image Buffer (e.g. from multer memory storage) to Cloudinary.
+export const uploadImageBufferToCloudinary = (imageBuffer, folder = "talksy-onboarding") => {
+  if (!Buffer.isBuffer(imageBuffer)) {
+    throw new Error("Only image buffers can be uploaded");
+  }
+
+  return new Promise((resolve, reject) => {
+    configureCloudinary();
+    const uploadStream = cloudinary.uploader.upload_stream(
+      { folder, resource_type: "image" },
+      (error, result) => {
+        if (error) {
+          console.error("Error uploading image to Cloudinary:", error);
+          return reject(error);
+        }
+        if (!result) {
+          return reject(new Error("Cloudinary did not return an upload result"));
+        }
+        resolve({
+          secureUrl: result.secure_url,
+          publicId: result.public_id,
+        });
+      },
+    );
+
+    uploadStream.end(imageBuffer);
+  });
+};

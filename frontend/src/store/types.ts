@@ -37,7 +37,7 @@ export interface Message {
 
 export interface Conversation {
   _id: string;
-  participants: User[];
+  participants: Contact[];
   conversationKey: string;
 
   lastMessage?: string;

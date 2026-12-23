@@ -1,13 +1,12 @@
+import { AxiosInstance } from './../lib/axios';
 import { create } from "zustand";
-import { AxiosInstance } from "../lib/axios";
-import { toast } from "react-hot-toast/headless";
+import { toast } from "react-hot-toast";
 import type { AxiosError } from "axios";
 
 import type{
   Contact,
   Conversation,
   Message,
-  User,
 } from "./types.ts";
 
 export interface ChatsStore {
@@ -27,13 +26,15 @@ export interface ChatsStore {
 
   toggleSound: () => void;
 
-  setActiveTab: (tab: string) => void;
+  setActiveTab: (tab: 'chats' | 'contacts') => void;
 
   setSelectedContact: (contact: Contact | null) => void;
 
   getAllContacts: () => Promise<void>;
 
   getAllChats: () => Promise<void>;
+
+  getMessagesByUserId: (userId: string) => Promise<void>;
 }
 
 
@@ -49,14 +50,18 @@ export const useChatsStore = create<ChatsStore>((set) => ({
   isLoadingChats: false,
   isLoadingMessages: false,
   isSoundEnabled: localStorage.getItem("isSoundEnabled") === "true" ? true : false,
+  
   toggleSound:  () => set((state)  => {
       const newSoundState = !state.isSoundEnabled;
       localStorage.setItem("isSoundEnabled", newSoundState.toString());
       return { isSoundEnabled: newSoundState };
     }),
-  setActiveTab: (tab: string) => set({ activeTab: tab }),
+  
+    setActiveTab: (tab: string) => set({ activeTab: tab }),
+
   setSelectedContact: (contact) =>
     set({ selectedContact: contact }),
+
   getAllContacts: async () => {
     set({ isLoadingContacts: true });
     try {
@@ -84,4 +89,17 @@ export const useChatsStore = create<ChatsStore>((set) => ({
       set({ isLoadingChats: false });
     }
   },
+   getMessagesByUserId: async (userId) => {
+    set({isLoadingMessages: true });
+    try {
+      const res = await AxiosInstance.get(`/messages/${userId}`);
+      set({ allMessages: res.data });
+    } catch (error ) {
+      toast.error(error.response?.data?.message || "Something went wrong");
+    } finally {
+      set({ isLoadingMessages: false });
+    }
+  },
+
+
 }));

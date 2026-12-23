@@ -8,3 +8,12 @@ export const generateAccessToken = (userId) => {
 export const generateRefreshToken = () => {
   return crypto.randomBytes(64).toString("hex");
 };
+
+
+export const clearCookie = async (res)=>{
+  res.clearCookie("refreshToken", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+  });
+}
